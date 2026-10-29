@@ -51,16 +51,8 @@ const state = {
   reportFloor: null, // floor chosen in the report bar
 };
 
-// Which AI answers (set by the server: Gemini or Claude).
-let AI_NAME = 'Claude';
-fetch('/api/config')
-  .then((r) => r.json())
-  .then((c) => {
-    AI_NAME = c.ai || AI_NAME;
-    document.querySelectorAll('.ai-name').forEach((el) => (el.textContent = AI_NAME));
-    if (mapReady) renderAll(); // otherwise the first render picks it up
-  })
-  .catch(() => {});
+// The UI says "AI" whichever provider (Gemini or Claude) the server uses.
+const AI_NAME = 'AI';
 
 const viewDate = () => new Date(Date.now() + state.offsetSteps * 30 * 60 * 1000);
 const hhmm = (d) => new Date(d).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
@@ -163,7 +155,6 @@ const mapData = await fetch('data/map.json').then((r) => r.json());
 setMapGeometry(mapData);
 const map = new CampusMap($('#map'), { onSelect: (id) => selectBuilding(id), map: mapData });
 map.setMe(prefs.me);
-var mapReady = true; // eslint-disable-line no-var -- hoisted so the early /api/config callback can check it
 
 // Rotate / Move toggle for what a left-drag does on the map.
 document.querySelectorAll('.drag-mode button').forEach((btn) =>
@@ -959,7 +950,7 @@ async function ask(question) {
     }
   } catch (err) {
     typing.remove();
-    addMsg('bot', `Sorry, I couldn't reach ${AI_NAME} (${err.message}).`);
+    addMsg('bot', `Sorry, I couldn't reach the AI (${err.message}).`);
   }
 }
 
@@ -984,7 +975,7 @@ async function recommend(question) {
     recResult.querySelector('.rec-reply').textContent = data.reply;
     recResult.querySelector('[data-act="show"]')?.addEventListener('click', () => applyPick(data.target));
   } catch (err) {
-    recResult.innerHTML = `<p class="muted">Sorry, I couldn't reach ${AI_NAME} (${esc(err.message)}).</p>`;
+    recResult.innerHTML = `<p class="muted">Sorry, I couldn't reach the AI (${esc(err.message)}).</p>`;
   }
 }
 $('#rec-form').addEventListener('submit', (e) => {

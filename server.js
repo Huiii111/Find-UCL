@@ -181,7 +181,7 @@ function offlineAnswer(question, snapshot, campus) {
     (needPower ? ` Sockets at ${top.f.power === 'most' ? 'most' : 'some'} desks.` : '') +
     (needWater ? ' There is a drinking-water refill point on this floor.' : '') +
     (backup ? ` Backup: ${backup.b.name}, floor ${backup.f.floor} (${backup.f.busyPercent}%).` : '') +
-    ` (Offline rules: set ${AI_PROVIDER === 'gemini' ? 'GEMINI_API_KEY' : 'ANTHROPIC_API_KEY'} for ${AI_NAME}.)`;
+    ' (Offline rules: no AI API key is set on the server.)';
   return { reply, target: { buildingId: top.b.id, floor: top.f.floor }, offline: true };
 }
 
@@ -216,7 +216,7 @@ async function handleAsk(req, res) {
       console.error('Gemini request failed:', err.message);
       // Every model busy: still give the student a recommendation, and say why.
       const fallback = offlineAnswer(question, snapshot, me.campus);
-      fallback.reply = fallback.reply.replace(/ \(Offline rules:.*\)$/, '') + ' (Gemini is busy right now, so this is a rule-based pick from the live data.)';
+      fallback.reply = fallback.reply.replace(/ \(Offline rules:.*\)$/, '') + ' (The AI is busy right now, so this is a rule-based pick from the live data.)';
       return send(res, 200, { ...fallback, busy: true });
     }
   }
