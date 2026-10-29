@@ -219,6 +219,29 @@ export function rankStudySpots(date = new Date(), limit = 6, { campus, from } = 
   return spots.sort((a, b) => a.score - b.score).slice(0, limit);
 }
 
+// Candidate one-hour study blocks for the planner: the best few floors for each
+// hour, each with a priority 1 (great) … 10 (poor) from the same score as above.
+export function studyOptions(slots, { group = false, needPower = false, campus, from, perSlot = 8 } = {}) {
+  const kinds = group ? ['group', 'social'] : ['silent', 'quiet'];
+  const out = [];
+  for (const start of slots) {
+    const spots = [];
+    for (const b of BUILDINGS) {
+      if (b.generic || (campus && campusOf(b) !== campus)) continue;
+      const walk = walkMinutes(from, b);
+      b.floors.forEach((f, i) => {
+        if (!kinds.includes(f.kind)) return;
+        const s = floorStats(b, i, start);
+        if (needPower && s.amenities.power.value === 'few') return;
+        spots.push({ building: b, floor: s, start, score: score(s, walk) });
+      });
+    }
+    spots.sort((a, b) => a.score - b.score);
+    for (const x of spots.slice(0, perSlot)) out.push({ ...x, priority: Math.max(1, Math.min(10, Math.ceil(x.score * 10))) });
+  }
+  return out;
+}
+
 export function campusSnapshot(date = new Date(), from = null) {
   return BUILDINGS.map((b) => {
     const s = buildingStats(b, date);

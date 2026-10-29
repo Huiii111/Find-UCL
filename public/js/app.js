@@ -4,7 +4,7 @@ import {
 } from './data.js';
 import {
   buildingStats, busyLabel, campusSnapshot, floorStats, liveSource, noiseLabel, occCss, rankStudySpots,
-  reportCount, setShared,
+  reportCount, setShared, studyOptions,
 } from './occupancy.js';
 import { CampusMap } from './campus3d.js';
 import { BuildingView } from './building3d.js';
@@ -46,7 +46,7 @@ const state = {
   buildingId: null,
   floorIndex: null,
   campus: 'bloomsbury',
-  pick: null, // Claude's recommendation { buildingId, floor }
+  pick: null, // the AI's recommendation { buildingId, floor }
   explorer: false, // big floor explorer open?
   reportFloor: null, // floor chosen in the report bar
 };
@@ -773,7 +773,7 @@ function setDrawer(open) {
 $('#drawer-handle').addEventListener('click', () => setDrawer(!sidebar.classList.contains('open')));
 // Tapping the map tucks the drawer away again.
 $('#map').addEventListener('pointerdown', () => setDrawer(false));
-// Focusing the Ask Claude box opens the drawer so the answer is visible.
+// Focusing the Ask AI box opens the drawer so the answer is visible.
 $('#rec-input').addEventListener('focus', () => setDrawer(true));
 
 // ---------- selection & campus ----------
@@ -871,7 +871,7 @@ $('#theme-btn').addEventListener('click', () => {
   map.applyTheme();
 });
 
-// ---------- Ask Claude ----------
+// ---------- Ask AI ----------
 const chat = $('#chat');
 const log = $('#chat-log');
 const history = [];
@@ -954,7 +954,7 @@ async function ask(question) {
   }
 }
 
-// Sidebar "Ask Claude where to go" card
+// Sidebar "Ask AI where to go" card
 const recResult = $('#rec-result');
 async function recommend(question) {
   question = question.trim();
@@ -984,6 +984,114 @@ $('#rec-form').addEventListener('submit', (e) => {
 });
 document.querySelectorAll('.rec-chips .chip').forEach((c) => c.addEventListener('click', () => recommend(c.textContent)));
 
+// ---------- Plan my study time (Timefold on the server) ----------
+const HOUR = 3600 * 1000;
+
+// Whole-hour slots over the next 8 h, ending by 23:00.
+function planSlots(base) {
+  const first = new Date(base);
+  if (first.getMinutes() > 10) first.setHours(first.getHours() + 1);
+  first.setMinutes(0, 0, 0);
+  const close = new Date(base);
+  close.setHours(23, 0, 0, 0);
+  const end = Math.min(base.getTime() + 8 * HOUR, close.getTime());
+  const slots = [];
+  for (let t = first.getTime(); t + HOUR <= end; t += HOUR) slots.push(new Date(t));
+  return slots;
+}
+
+// Times like "15:00–16:00" or "9.30-11.00" in "My day" become busy spans that day.
+function busyFromTimetable(text, day) {
+  const spans = [];
+  for (const m of text.matchAll(/(\d{1,2})[:.](\d{2})\s*(?:–|-|to)\s*(\d{1,2})[:.](\d{2})/g)) {
+    const at = (h, min) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), Number(h), Number(min));
+    const start = at(m[1], m[2]);
+    const end = at(m[3], m[4]);
+    if (end > start) spans.push({ start, end });
+  }
+  return spans;
+}
+
+function showFloor(buildingId, label) {
+  const b = findBuilding(buildingId);
+  if (!b) return;
+  state.floorIndex = null;
+  selectBuilding(b.id);
+  const fi = b.floors.findIndex((x) => x.label === label);
+  if (fi >= 0) selectFloor(fi);
+}
+
+const planResult = $('#plan-result');
+$('#plan-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const hours = Number(fd.get('hours'));
+  const base = viewDate();
+  const slots = planSlots(base);
+  const busy = busyFromTimetable(prefs.timetable, base);
+  planResult.hidden = false;
+  if (slots.length < hours) {
+    planResult.innerHTML = '<p class="muted">Not enough hours left today. Try a shorter session or tomorrow.</p>';
+    return;
+  }
+  const options = studyOptions(slots, {
+    group: fd.get('mode') === 'group',
+    needPower: fd.get('power') === 'on',
+    campus: state.campus,
+    from: prefs.me,
+  });
+  const btn = e.target.querySelector('button');
+  btn.disabled = true;
+  planResult.innerHTML = '<p class="muted">📅 Optimising your study time with Timefold… (about 10 s)</p>';
+  try {
+    const data = await post('/api/plan', {
+      hours,
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      busy: busy.map((s) => ({ start: s.start.toISOString(), end: s.end.toISOString() })),
+      options: options.map((o) => ({
+        buildingId: o.building.id, floor: o.floor.label, priority: o.priority,
+        start: o.start.toISOString(), end: new Date(o.start.getTime() + HOUR).toISOString(),
+      })),
+    });
+    renderPlan(data, busy, slots);
+  } catch (err) {
+    planResult.innerHTML = `<p class="muted">Couldn't plan (${esc(err.message)}).</p>`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+function renderPlan(data, busy, slots) {
+  // Join back-to-back hours on the same floor into one block.
+  const blocks = [];
+  for (const x of data.blocks) {
+    const last = blocks.at(-1);
+    if (last && last.buildingId === x.buildingId && last.floor === x.floor && last.end === x.start) last.end = x.end;
+    else blocks.push({ ...x });
+  }
+  const windowEnd = slots.at(-1).getTime() + HOUR;
+  const items = [
+    ...blocks.map((x) => {
+      const b = findBuilding(x.buildingId);
+      const fi = b?.floors.findIndex((f) => f.label === x.floor) ?? -1;
+      const occ = fi >= 0 ? floorStats(b, fi, new Date(x.start)).occupancy : null;
+      return { at: Date.parse(x.start), html: `<li class="plan-block" data-b="${esc(x.buildingId)}" data-f="${esc(x.floor)}">
+        <span class="t">${hhmm(x.start)}–${hhmm(x.end)}</span>
+        <span class="grow"><b>${esc(b?.name ?? x.buildingId)}</b> · floor ${esc(x.floor)}</span>
+        ${occ != null ? `<b style="color:${occCss(occ)}">${Math.round(occ * 100)}%</b>` : ''}</li>` };
+    }),
+    ...busy
+      .filter((s) => s.end > slots[0] && s.start.getTime() < windowEnd)
+      .map((s) => ({ at: s.start.getTime(), html: `<li class="plan-busy"><span class="t">${hhmm(s.start)}–${hhmm(s.end)}</span><span class="grow">📚 Busy (from My day)</span></li>` })),
+  ].sort((a, b) => a.at - b.at);
+
+  planResult.innerHTML = blocks.length
+    ? `<ol class="plan-list">${items.map((i) => i.html).join('')}</ol>
+       <p class="src">${data.source === 'timefold' ? 'Optimised by Timefold' : `Planned locally${data.note ? `: ${esc(data.note)}` : ''}`} · forecast crowd + noise${prefs.me ? ' + walking time' : ''}. Tap a block to see the floor.</p>`
+    : '<p class="muted">No free study hours found in the next 8 h.</p>';
+  planResult.querySelectorAll('.plan-block').forEach((li) => li.addEventListener('click', () => showFloor(li.dataset.b, li.dataset.f)));
+}
+
 // ---------- start ----------
 initMe();
 renderAll();
@@ -1000,7 +1108,7 @@ if (deep) {
   if (fi >= 0) selectFloor(fi);
 }
 if (params.get('explore') && state.buildingId) openExplorer();
-// Demo deep link: ?ask=Quiet%20study%20for%202%20hours runs the Claude recommendation on load.
+// Demo deep link: ?ask=Quiet%20study%20for%202%20hours runs the AI recommendation on load.
 if (params.get('ask')) recommend(params.get('ask'));
 // ?debug exposes the map for automated UI tests.
 if (params.has('debug')) window.__spacefinder = { map, state };

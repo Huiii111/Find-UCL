@@ -7,6 +7,7 @@
 //   POST /api/checkout  { id }
 //   GET  /api/config    which AI answers ("Gemini" or "Claude")
 //   POST /api/ask       the AI recommends where to study from the live snapshot
+//   POST /api/plan      best study blocks around the student's lectures (Timefold)
 
 import http from 'node:http';
 import fs from 'node:fs/promises';
@@ -16,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
 import { Store } from './server/store.js';
 import { UclLive } from './server/uclapi.js';
+import { planStudy } from './server/planner.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -144,7 +146,7 @@ function parseTarget(text) {
   return { reply, target: m ? { buildingId: m[1], floor: m[2] } : null };
 }
 
-// Used when no Claude credentials are configured, so the demo never dead-ends.
+// Used when no AI credentials are configured, so the demo never dead-ends.
 // Understands English and Chinese requests, group vs quiet, and "for N hours".
 const CN_NUM = { 一: 1, 两: 2, 二: 2, 三: 3, 四: 4, 半: 0.5 };
 function parseHours(q) {
@@ -247,9 +249,38 @@ async function handleAsk(req, res) {
   }
 }
 
+const isTime = (v) => typeof v === 'string' && v.length <= 40 && Number.isFinite(Date.parse(v));
+const span = (x) => isTime(x?.start) && isTime(x?.end) && Date.parse(x.start) < Date.parse(x.end);
+
+async function handlePlan(req, res) {
+  const body = await readJson(req);
+  const hours = Math.round(Number(body.hours));
+  if (!(hours >= 1 && hours <= 8)) return send(res, 400, { error: 'hours must be 1–8' });
+  const options = (Array.isArray(body.options) ? body.options : [])
+    .slice(0, 800)
+    .filter(span)
+    .map((o) => ({
+      buildingId: str(o.buildingId, 40),
+      floor: str(o.floor, 4),
+      start: o.start,
+      end: o.end,
+      priority: Math.max(1, Math.min(10, Math.round(Number(o.priority)) || 10)),
+    }))
+    .filter((o) => o.buildingId && o.floor);
+  if (!options.length) return send(res, 400, { error: 'No study options to plan with' });
+  const busy = (Array.isArray(body.busy) ? body.busy : []).slice(0, 20).filter(span).map(({ start, end }) => ({ start, end }));
+  let timeZone = str(body.timeZone, 40) || 'Europe/London';
+  try {
+    new Intl.DateTimeFormat('en', { timeZone });
+  } catch {
+    timeZone = 'Europe/London';
+  }
+  return send(res, 200, await planStudy({ hours, timeZone, busy, options }));
+}
+
 // The site is public: cap how often one visitor can ask the AI or post reports,
 // so nobody can burn through the API quota.
-const LIMITS = { ask: [8, 60_000], askDay: [80, 86_400_000], write: [40, 60_000] };
+const LIMITS = { ask: [8, 60_000], askDay: [80, 86_400_000], plan: [4, 60_000], planDay: [30, 86_400_000], write: [40, 60_000] };
 const hits = new Map();
 function limited(ip, key) {
   const [max, windowMs] = LIMITS[key];
@@ -275,11 +306,14 @@ async function handleApi(req, res, route) {
   const ip = clientIp(req);
   if (route === 'POST /api/ask') {
     if (limited(ip, 'ask') || limited(ip, 'askDay')) return send(res, 429, { error: 'Too many questions, please wait a minute and try again.' });
+  } else if (route === 'POST /api/plan') {
+    if (limited(ip, 'plan') || limited(ip, 'planDay')) return send(res, 429, { error: 'Too many plans, please wait a minute and try again.' });
   } else if (limited(ip, 'write')) {
     return send(res, 429, { error: 'Slow down a little, please try again in a minute.' });
   }
 
   if (route === 'POST /api/ask') return handleAsk(req, res);
+  if (route === 'POST /api/plan') return handlePlan(req, res);
   const body = await readJson(req);
   const buildingId = str(body.buildingId, 40);
   const floor = str(body.floor, 4);
@@ -353,4 +387,5 @@ http
     console.log(`Live data: ${process.env.UCLAPI_TOKEN ? 'UCL API (polling)' : 'simulated (set UCLAPI_TOKEN for real sensors)'}`);
     const key = AI_PROVIDER === 'gemini' ? process.env.GEMINI_API_KEY : process.env.ANTHROPIC_API_KEY;
     console.log(`AI: ${AI_NAME} (${AI_PROVIDER === 'gemini' ? GEMINI_MODEL : MODEL})${key ? '' : ' — no API key, using offline rules'}`);
+    console.log(`Study planner: ${process.env.TIMEFOLD_API_KEY ? 'Timefold' : 'local (set TIMEFOLD_API_KEY for Timefold)'}`);
   });

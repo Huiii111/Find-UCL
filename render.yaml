@@ -16,3 +16,5 @@ services:
         value: gemini
       - key: GEMINI_API_KEY
         sync: false # paste your key in the Render dashboard, never in the repo
+      - key: TIMEFOLD_API_KEY
+        sync: false # optional: Timefold for "Plan my study time"

@@ -257,7 +257,7 @@ export class BuildingView {
     }
   }
 
-  // Floor Claude recommended: drawn with a pulsing outline. Call before show().
+  // Floor the AI recommended: drawn with a pulsing outline. Call before show().
   setPick(index) {
     this.pick = index != null && index >= 0 ? index : null;
   }

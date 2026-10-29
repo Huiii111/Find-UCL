@@ -310,7 +310,7 @@ textarea { resize: vertical; }
 .label-layer.far .bldg-label.minor, .label-layer.far .bldg-label.hall { display: none; }
 .label-layer.far .bldg-label.minor.selected { display: flex; }
 
-/* ---------- v0.5: Ask Claude card, sources, report bar ---------- */
+/* ---------- v0.5: Ask AI card, sources, report bar ---------- */
 .ask-card { border: 1px solid var(--accent); background: linear-gradient(160deg, var(--accent-soft), var(--panel) 60%); }
 .rec-form { display: flex; gap: 6px; }
 .rec-form input {
@@ -555,3 +555,18 @@ textarea { resize: vertical; }
   .segmented button { padding: 4px 7px; font-size: 11px; }
 }
 @media (max-width: 820px) { body.drawer-open .chat-fab, body.drawer-open .map-tools { display: none; } }
+
+/* ---------- v1.1: plan my study time ---------- */
+.plan-form { display: flex; gap: 6px; align-items: center; }
+.plan-form select { padding: 6px; }
+.plan-form label { display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.plan-form .btn { margin-left: auto; }
+.plan-hint { margin: 6px 0 0; }
+.plan-result { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
+.plan-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.plan-list li { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 8px; }
+.plan-list .t { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.plan-list .grow { flex: 1; }
+.plan-block { cursor: pointer; background: var(--accent-soft); }
+.plan-block:hover { outline: 1px solid var(--accent); }
+.plan-busy { color: var(--muted); border: 1px dashed var(--border); }

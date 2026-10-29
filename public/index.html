@@ -71,6 +71,26 @@
         <div id="rec-result" class="rec-result" hidden></div>
       </section>
 
+      <section class="card plan-card">
+        <h2>📅 Plan my study time</h2>
+        <form id="plan-form" class="plan-form">
+          <select name="hours" aria-label="How long">
+            <option value="1">1 h</option>
+            <option value="2" selected>2 h</option>
+            <option value="3">3 h</option>
+            <option value="4">4 h</option>
+          </select>
+          <select name="mode" aria-label="Kind of study">
+            <option value="quiet">Quiet</option>
+            <option value="group">Group</option>
+          </select>
+          <label class="small"><input type="checkbox" name="power" /> ⚡</label>
+          <button class="btn primary" type="submit">Plan</button>
+        </form>
+        <p class="muted small plan-hint">Finds the calmest hours in the next 8 h, around lectures in “My day” (e.g. <i>Lecture 15:00–16:00</i>).</p>
+        <div id="plan-result" class="plan-result" hidden></div>
+      </section>
+
       <section class="card">
         <h2>Quietest spots <span id="spots-when">right now</span></h2>
         <ol id="spots" class="spots"></ol>

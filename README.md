@@ -26,6 +26,7 @@ Available settings:
 | `GEMINI_API_KEY` | Real Google Gemini answers in "Ask Gemini" (free key at aistudio.google.com). Without a key, a rule-based fallback answers. |
 | `GEMINI_MODEL` | Gemini model, default `gemini-3.5-flash-lite` (if it's busy, the server retries and falls back to other Gemini models) |
 | `AI_PROVIDER` | Optional: set to `claude` and add `ANTHROPIC_API_KEY` to use Claude instead of Gemini |
+| `TIMEFOLD_API_KEY` | "Plan my study time" is optimised by Timefold's Employee Shift Scheduling model (app.timefold.ai). Without a key, the same plan is calculated locally. |
 | `UCLAPI_TOKEN` | **Real desk-sensor occupancy** from UCL API's Workspaces endpoint (free token at uclapi.com). Floors with sensor data get a green LIVE tag. |
 | `PORT` | Port (default 3000) |
 
@@ -44,6 +45,10 @@ Deep links for demos: `/?b=student-centre&f=2`, `/?b=marshgate`
 - Inside view: floors pulled apart in 3D, zones and people dots, click a floor for zone-level crowd, noise and free seats.
 - Verdict per building ("Good time to go → floor 2" / "Very busy, try … instead").
 - Time slider: forecast up to 6 h ahead.
+
+**Plan my study time** (Timefold)
+- Pick 1–4 hours, quiet or group, and ⚡ if you need charging. FindUCL finds the calmest one-hour blocks in the next 8 hours around the lectures written in "My day" (e.g. *Lecture 15:00–16:00*), and shows them as a timeline you can tap to open each floor.
+- The student is one "employee" and each floor × hour is a "shift", with a priority taken from the forecast crowd, noise and walking time. Lectures are unavailable times, a contract caps the study hours, and Timefold picks the best blocks that don't overlap. The server polls the run (about 10–15 s); if Timefold is unavailable, an equivalent local solver answers instantly.
 
 **Real data**
 - UCL API desk sensors when `UCLAPI_TOKEN` is set (polled every 2 min, mapped to building + floor). Falls back to a time-of-day model otherwise. The header pill shows which one is active.
@@ -97,5 +102,6 @@ Deep links for demos: `/?b=student-centre&f=2`, `/?b=marshgate`
 | `server.js` | Static files + JSON API + Gemini (or Claude) |
 | `server/store.js` | Shared reports, noise and check-ins (memory + `data/store.json`, auto-expiring) |
 | `server/uclapi.js` | UCL API Workspaces adapter |
+| `server/planner.js` | "Plan my study time": Timefold request + polling, local fallback |
 
 Positions are real within each campus; UCL East is drawn 2.5 km east of Bloomsbury instead of the real ~8 km. Map data © OpenStreetMap contributors (ODbL).
