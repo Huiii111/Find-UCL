@@ -70,6 +70,11 @@ function otherUcl(t) {
   };
 }
 
+// Tags OSM is missing, by way/relation id.
+const TAG_FIXES = {
+  107005572: { name: '169 Euston Road' }, // UCL, mapped with an address only, so it got no label
+};
+
 // Big context buildings worth a bit of character.
 const CONTEXT_STYLE = {
   149637725: { height: 114.5, style: 'steel', wall: '#b23a2e' }, // ArcelorMittal Orbit
@@ -235,7 +240,7 @@ for (const [cid, campus] of Object.entries(CAMPUSES)) {
   // Footprints
   const buildings = [];
   for (const e of all) {
-    const t = e.tags ?? {};
+    const t = { ...e.tags, ...TAG_FIXES[e.id] };
     if (!t.building || t.building === 'no' || t.location === 'underground') continue;
     for (const poly of polygonsOf(e, P)) {
       if (!inClip(poly.outer, campus.clip) || Math.abs(area(poly.outer)) < 12) continue;
