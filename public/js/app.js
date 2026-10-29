@@ -1034,9 +1034,10 @@ $('#plan-form').addEventListener('submit', async (e) => {
     planResult.innerHTML = '<p class="muted">Not enough hours left today. Try a shorter session or tomorrow.</p>';
     return;
   }
+  const needPower = fd.get('power') === 'on';
   const options = studyOptions(slots, {
     group: fd.get('mode') === 'group',
-    needPower: fd.get('power') === 'on',
+    needPower,
     campus: state.campus,
     from: prefs.me,
   });
@@ -1048,8 +1049,10 @@ $('#plan-form').addEventListener('submit', async (e) => {
       hours,
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       busy: busy.map((s) => ({ start: s.start.toISOString(), end: s.end.toISOString() })),
+      needPower,
+      favourites: [...new Set(prefs.favs.map((k) => k.split('|')[0]))],
       options: options.map((o) => ({
-        buildingId: o.building.id, floor: o.floor.label, priority: o.priority,
+        buildingId: o.building.id, floor: o.floor.label, kind: o.floor.kind, power: o.power, priority: o.priority,
         start: o.start.toISOString(), end: new Date(o.start.getTime() + HOUR).toISOString(),
       })),
     });

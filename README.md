@@ -48,7 +48,9 @@ Deep links for demos: `/?b=student-centre&f=2`, `/?b=marshgate`
 
 **Plan my study time** (Timefold)
 - Pick 1–4 hours, quiet or group, and ⚡ if you need charging. FindUCL finds the calmest one-hour blocks in the next 8 hours around the lectures written in "My day" (e.g. *Lecture 15:00–16:00*), and shows them as a timeline you can tap to open each floor.
-- The student is one "employee" and each floor × hour is a "shift", with a priority taken from the forecast crowd, noise and walking time. Lectures are unavailable times, a contract caps the study hours, and Timefold picks the best blocks that don't overlap. The server polls the run (about 10–15 s); if Timefold is unavailable, an equivalent local solver answers instantly.
+- The student is one "employee" and each floor × hour is a "shift", tagged with its building, floor, kind of space and sockets, and given a priority from the forecast crowd, noise and walking time.
+  - Hard: no blocks during lectures (unavailable time spans), no more than the hours asked for (contract), only floors with sockets when ⚡ is ticked (required shift tag), never two places at once.
+  - Soft: fill the best-priority blocks, and prefer ★ favourite buildings (preferred shift tags). The server polls the run (about 10–15 s); if Timefold is unavailable, an equivalent local solver answers instantly.
 
 **Real data**
 - UCL API desk sensors when `UCLAPI_TOKEN` is set (polled every 2 min, mapped to building + floor). Falls back to a time-of-day model otherwise. The header pill shows which one is active.

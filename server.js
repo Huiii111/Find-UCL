@@ -262,6 +262,8 @@ async function handlePlan(req, res) {
     .map((o) => ({
       buildingId: str(o.buildingId, 40),
       floor: str(o.floor, 4),
+      kind: str(o.kind, 12) || 'study',
+      power: o.power === true,
       start: o.start,
       end: o.end,
       priority: Math.max(1, Math.min(10, Math.round(Number(o.priority)) || 10)),
@@ -269,13 +271,15 @@ async function handlePlan(req, res) {
     .filter((o) => o.buildingId && o.floor);
   if (!options.length) return send(res, 400, { error: 'No study options to plan with' });
   const busy = (Array.isArray(body.busy) ? body.busy : []).slice(0, 20).filter(span).map(({ start, end }) => ({ start, end }));
+  const favourites = (Array.isArray(body.favourites) ? body.favourites : []).slice(0, 20).map((id) => str(id, 40)).filter(Boolean);
+  const needPower = body.needPower === true;
   let timeZone = str(body.timeZone, 40) || 'Europe/London';
   try {
     new Intl.DateTimeFormat('en', { timeZone });
   } catch {
     timeZone = 'Europe/London';
   }
-  return send(res, 200, await planStudy({ hours, timeZone, busy, options }));
+  return send(res, 200, await planStudy({ hours, timeZone, busy, needPower, favourites, options }));
 }
 
 // The site is public: cap how often one visitor can ask the AI or post reports,

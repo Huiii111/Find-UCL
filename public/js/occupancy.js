@@ -221,6 +221,8 @@ export function rankStudySpots(date = new Date(), limit = 6, { campus, from } = 
 
 // Candidate one-hour study blocks for the planner: the best few floors for each
 // hour, each with a priority 1 (great) … 10 (poor) from the same score as above.
+// Floors without sockets stay in: "needs charging" is a hard rule in the planner,
+// so when it's needed the best floors with sockets are added too.
 export function studyOptions(slots, { group = false, needPower = false, campus, from, perSlot = 8 } = {}) {
   const kinds = group ? ['group', 'social'] : ['silent', 'quiet'];
   const out = [];
@@ -232,12 +234,13 @@ export function studyOptions(slots, { group = false, needPower = false, campus, 
       b.floors.forEach((f, i) => {
         if (!kinds.includes(f.kind)) return;
         const s = floorStats(b, i, start);
-        if (needPower && s.amenities.power.value === 'few') return;
-        spots.push({ building: b, floor: s, start, score: score(s, walk) });
+        spots.push({ building: b, floor: s, start, power: s.amenities.power.value !== 'few', score: score(s, walk) });
       });
     }
     spots.sort((a, b) => a.score - b.score);
-    for (const x of spots.slice(0, perSlot)) out.push({ ...x, priority: Math.max(1, Math.min(10, Math.ceil(x.score * 10))) });
+    const picked = new Set(spots.slice(0, perSlot));
+    if (needPower) spots.filter((x) => x.power).slice(0, perSlot).forEach((x) => picked.add(x));
+    for (const x of picked) out.push({ ...x, priority: Math.max(1, Math.min(10, Math.ceil(x.score * 10))) });
   }
   return out;
 }
